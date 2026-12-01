@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import io.github.dorgyuk.omgo.auth.dto.AuthResponse;
+import io.github.dorgyuk.omgo.auth.dto.LoginRequest;
 import io.github.dorgyuk.omgo.auth.dto.SignupRequest;
 import io.github.dorgyuk.omgo.auth.token.JwtProvider;
 import io.github.dorgyuk.omgo.auth.token.RefreshTokenService;
@@ -28,6 +29,17 @@ public class AuthController {
 	public ResponseEntity<AuthResponse> signup(@Valid @RequestBody SignupRequest request) {
 		AuthResult result = authService.signup(request.email(), request.password(), request.nickname());
 
+		return toAuthResponse(HttpStatus.CREATED, result);
+	}
+
+	@PostMapping("/login")
+	public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
+		AuthResult result = authService.login(request.email(), request.password());
+
+		return toAuthResponse(HttpStatus.OK, result);
+	}
+
+	private ResponseEntity<AuthResponse> toAuthResponse(HttpStatus status, AuthResult result) {
 		User user = result.user();
 		String accessToken = result.accessToken();
 		String refreshToken = result.refreshToken();
@@ -42,10 +54,9 @@ public class AuthController {
 
 		AuthResponse.UserInfo userInfo = new AuthResponse.UserInfo(user.getId(), user.getNickname());
 		AuthResponse authResponse = new AuthResponse(accessToken, "Bearer",
-			JwtProvider.ACCESS_TOKEN_VALIDITY.toSeconds(),
-			userInfo);
+			JwtProvider.ACCESS_TOKEN_VALIDITY.toSeconds(), userInfo);
 
-		return ResponseEntity.status(HttpStatus.CREATED)
+		return ResponseEntity.status(status)
 			.header(HttpHeaders.SET_COOKIE, cookie.toString())
 			.body(authResponse);
 	}
