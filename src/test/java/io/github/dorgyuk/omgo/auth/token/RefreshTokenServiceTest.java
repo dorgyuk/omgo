@@ -1,11 +1,13 @@
 package io.github.dorgyuk.omgo.auth.token;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.HexFormat;
@@ -20,6 +22,8 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 
+import io.github.dorgyuk.omgo.global.exception.AppException;
+import io.github.dorgyuk.omgo.global.exception.ErrorCode;
 import io.github.dorgyuk.omgo.user.User;
 import io.github.dorgyuk.omgo.user.UserRepository;
 import jakarta.persistence.EntityManager;
@@ -91,6 +95,58 @@ class RefreshTokenServiceTest {
 		assertThat(first).isNotBlank();
 		assertThat(second).isNotBlank();
 		assertThat(first).isNotEqualTo(second);
+	}
+
+	// ===== consume =====
+
+	@Test
+	void 유효한_토큰을_사용하면_토큰_소유자를_반환한다() {
+		saveToken("valid-token", NOW.plus(Duration.ofDays(3)));
+
+		User owner = refreshTokenService.consume("valid-token");
+
+		assertThat(owner.getId()).isEqualTo(user.getId());
+	}
+
+	@Test
+	void 사용한_토큰은_무효화되어_다시_사용할_수_없다() {
+		saveToken("valid-token", NOW.plus(Duration.ofDays(3)));
+
+		refreshTokenService.consume("valid-token");
+		entityManager.flush();
+		entityManager.clear();
+
+		assertThat(refreshTokenRepository.findByTokenHash(sha256Hex("valid-token"))).isEmpty();
+		assertThatThrownBy(() -> refreshTokenService.consume("valid-token"))
+			.isInstanceOf(AppException.class)
+			.extracting("errorCode")
+			.isEqualTo(ErrorCode.INVALID_TOKEN);
+	}
+
+	@Test
+	void 저장되지_않은_토큰이면_INVALID_TOKEN() {
+		assertThatThrownBy(() -> refreshTokenService.consume("unknown-token"))
+			.isInstanceOf(AppException.class)
+			.extracting("errorCode")
+			.isEqualTo(ErrorCode.INVALID_TOKEN);
+	}
+
+	@Test
+	void 만료된_토큰이면_EXPIRED_TOKEN() {
+		// 만료 시각과 현재 시각이 같으면 만료로 본다.
+		saveToken("expired-token", NOW);
+
+		assertThatThrownBy(() -> refreshTokenService.consume("expired-token"))
+			.isInstanceOf(AppException.class)
+			.extracting("errorCode")
+			.isEqualTo(ErrorCode.EXPIRED_TOKEN);
+	}
+
+	// 원문을 알고 있는 토큰을 만료 시각을 지정해 저장한다.
+	private void saveToken(String rawToken, Instant expiresAt) {
+		refreshTokenRepository.save(new RefreshToken(user, sha256Hex(rawToken), expiresAt));
+		entityManager.flush();
+		entityManager.clear();
 	}
 
 	// 저장 형식: 원문 UTF-8 바이트의 SHA-256 다이제스트를 소문자 16진수(64자)로 표현한다.

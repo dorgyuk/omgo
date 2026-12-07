@@ -19,6 +19,7 @@ import org.springframework.test.web.servlet.ResultMatcher;
 import io.github.dorgyuk.omgo.global.exception.AppException;
 import io.github.dorgyuk.omgo.global.exception.ErrorCode;
 import io.github.dorgyuk.omgo.user.User;
+import jakarta.servlet.http.Cookie;
 
 @WebMvcTest(AuthController.class)
 class AuthControllerTest {
@@ -91,7 +92,60 @@ class AuthControllerTest {
 			.andExpect(jsonPath("$.message").value("비밀번호를 입력해주세요."));
 	}
 
+	// ===== refresh =====
+
+	@Test
+	void 재발급에_성공하면_200과_액세스_토큰을_응답한다() throws Exception {
+		given(authService.refresh("old-refresh-token")).willReturn(authResult());
+
+		refresh("old-refresh-token")
+			.andExpect(status().isOk())
+			.andExpectAll(
+				jsonPath("$.accessToken").value("access-token"),
+				jsonPath("$.tokenType").value("Bearer"),
+				jsonPath("$.expiresIn").value(900),
+				// 재발급 응답에는 사용자 정보와 리프레시 토큰을 담지 않는다.
+				jsonPath("$.user").doesNotExist(),
+				jsonPath("$.refreshToken").doesNotExist());
+	}
+
+	@Test
+	void 재발급에_성공하면_새_리프레시_토큰을_쿠키로_전달한다() throws Exception {
+		given(authService.refresh("old-refresh-token")).willReturn(authResult());
+
+		refresh("old-refresh-token")
+			.andExpectAll(refreshTokenCookie());
+	}
+
+	@Test
+	void 리프레시_토큰_쿠키가_없으면_401과_INVALID_TOKEN으로_응답한다() throws Exception {
+		given(authService.refresh(null)).willThrow(new AppException(ErrorCode.INVALID_TOKEN));
+
+		mockMvc.perform(post("/api/auth/refresh"))
+			.andExpect(status().isUnauthorized())
+			.andExpect(jsonPath("$.errorCode").value("INVALID_TOKEN"))
+			.andExpect(jsonPath("$.message").value("유효하지 않은 토큰입니다."))
+			.andExpect(cookie().doesNotExist("refreshToken"));
+	}
+
+	@Test
+	void 리프레시_토큰이_만료됐으면_401과_EXPIRED_TOKEN으로_응답한다() throws Exception {
+		given(authService.refresh("expired-token"))
+			.willThrow(new AppException(ErrorCode.EXPIRED_TOKEN));
+
+		refresh("expired-token")
+			.andExpect(status().isUnauthorized())
+			.andExpect(jsonPath("$.errorCode").value("EXPIRED_TOKEN"))
+			.andExpect(jsonPath("$.message").value("만료된 토큰입니다."))
+			.andExpect(cookie().doesNotExist("refreshToken"));
+	}
+
 	// ===== helpers =====
+
+	private ResultActions refresh(String refreshToken) throws Exception {
+		return mockMvc.perform(post("/api/auth/refresh")
+			.cookie(new Cookie("refreshToken", refreshToken)));
+	}
 
 	private ResultActions signup() throws Exception {
 		String body = """

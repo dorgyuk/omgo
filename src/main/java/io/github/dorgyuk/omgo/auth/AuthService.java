@@ -63,4 +63,26 @@ public class AuthService {
 
 		return new AuthResult(user, accessToken, refreshToken);
 	}
+
+	/**
+	 * 리프레시 토큰을 사용해 무효화하고, 같은 사용자에게 새 액세스 토큰과 리프레시 토큰을 발급한다.
+	 * 새 리프레시 토큰의 유효기간은 발급 시점부터 다시 7일이다.
+	 *
+	 * @param token 리프레시 토큰 원문. 쿠키가 없으면 {@code null}
+	 * @throws AppException 토큰이 없거나 저장되지 않은 토큰이면 {@code INVALID_TOKEN},
+	 *                      만료된 토큰이면 {@code EXPIRED_TOKEN}
+	 */
+	@Transactional
+	public AuthResult refresh(String token) {
+		if (token == null) {
+			throw new AppException(ErrorCode.INVALID_TOKEN);
+		}
+
+		User user = refreshTokenService.consume(token);
+
+		String accessToken = jwtProvider.createAccessToken(user.getId());
+		String refreshToken = refreshTokenService.issue(user);
+
+		return new AuthResult(user, accessToken, refreshToken);
+	}
 }

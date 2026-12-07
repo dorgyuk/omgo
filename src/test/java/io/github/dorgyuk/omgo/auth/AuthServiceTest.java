@@ -145,6 +145,46 @@ class AuthServiceTest {
 			.isEqualTo(ErrorCode.INVALID_CREDENTIALS);
 	}
 
+	// ===== refresh =====
+
+	@Test
+	void 리프레시_토큰으로_재발급하면_같은_사용자의_새_토큰을_발급한다() {
+		AuthResult signedUp = authService.signup(uniqueEmail(), PASSWORD, uniqueNickname());
+		Long userId = signedUp.user().getId();
+		entityManager.flush();
+		entityManager.clear();
+
+		AuthResult result = authService.refresh(signedUp.refreshToken());
+		entityManager.flush();
+
+		assertThat(result.user().getId()).isEqualTo(userId);
+		assertThat(result.refreshToken()).isNotEqualTo(signedUp.refreshToken());
+		assertIssuedFor(result, userId);
+	}
+
+	@Test
+	void 재발급에_사용한_리프레시_토큰으로_다시_재발급하면_INVALID_TOKEN() {
+		AuthResult signedUp = authService.signup(uniqueEmail(), PASSWORD, uniqueNickname());
+		authService.refresh(signedUp.refreshToken());
+		entityManager.flush();
+		entityManager.clear();
+
+		assertThatThrownBy(() -> authService.refresh(signedUp.refreshToken()))
+			.isInstanceOf(AppException.class)
+			.extracting("errorCode")
+			.isEqualTo(ErrorCode.INVALID_TOKEN);
+	}
+
+	@Test
+	void 리프레시_토큰이_없거나_비어_있으면_INVALID_TOKEN() {
+		for (String token : new String[] {null, "", " "}) {
+			assertThatThrownBy(() -> authService.refresh(token))
+				.isInstanceOf(AppException.class)
+				.extracting("errorCode")
+				.isEqualTo(ErrorCode.INVALID_TOKEN);
+		}
+	}
+
 	// ===== helpers =====
 
 	private void assertIssuedFor(AuthResult result, Long userId) {
