@@ -15,7 +15,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * Google 인증 후 닉네임을 확정한 사용자 정보.
+ * 사용자 계정 정보. 이메일·비밀번호 또는 Google 계정으로 가입한다.
  * 닉네임은 표시할 때 사용할 영문 대소문자를 그대로 저장한다.
  */
 @Getter
@@ -43,6 +43,13 @@ public class User {
 	@Column
 	private String passwordHash;
 
+	/**
+	 * 이메일·비밀번호로 가입하는 신규 사용자 정보를 생성한다. DB 저장은 수행하지 않는다.
+	 *
+	 * @param email 가입 이메일
+	 * @param passwordHash 해싱한 비밀번호
+	 * @param nickname 사용자가 정한 닉네임
+	 */
 	public User(String email, String passwordHash, String nickname) {
 		this.email = email;
 		this.passwordHash = passwordHash;

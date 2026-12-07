@@ -17,6 +17,9 @@ import io.github.dorgyuk.omgo.global.exception.ErrorCode;
 import io.github.dorgyuk.omgo.user.User;
 import lombok.RequiredArgsConstructor;
 
+/**
+ * 리프레시 토큰의 발급과 사용(검증·무효화)을 담당한다.
+ */
 @Service
 @RequiredArgsConstructor
 public class RefreshTokenService {
@@ -27,6 +30,12 @@ public class RefreshTokenService {
 	private final Clock clock;
 	private final SecureRandom random = new SecureRandom();
 
+	/**
+	 * 발급 시점부터 7일간 유효한 리프레시 토큰을 발급한다. DB에는 원문 대신 SHA-256 해시를 저장한다.
+	 *
+	 * @param user 토큰 소유자
+	 * @return 리프레시 토큰 원문. 쿠키로 전달한다.
+	 */
 	public String issue(User user) {
 
 		byte[] bytes = new byte[32];

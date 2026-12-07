@@ -10,6 +10,9 @@ import org.springframework.web.bind.annotation.RestController;
 import io.github.dorgyuk.omgo.auth.dto.GoogleSignupRequest;
 import jakarta.validation.Valid;
 
+/**
+ * Google 인증 HTTP API. 아직 구현하지 않아 501 Not Implemented로 응답한다.
+ */
 @RestController
 @RequestMapping("/api/auth/google")
 public class GoogleAuthController {

@@ -1,5 +1,8 @@
 package io.github.dorgyuk.omgo.game;
 
+/**
+ * 15x15 오목판의 돌 배치. 착수하면 원본을 바꾸지 않고 새 보드를 만든다.
+ */
 public class Board {
 	public static final int SIZE = 15;
 	private final Stone[][] board = new Stone[SIZE][SIZE];
@@ -75,6 +78,11 @@ public class Board {
 		return boardAfterMove;
 	}
 
+	/**
+	 * 빈 칸이 하나도 없는지 확인한다.
+	 *
+	 * @return 모든 칸에 돌이 놓였으면 true
+	 */
 	public boolean isFull() {
 		for (int row = 0; row < SIZE; row++) {
 			for (int col = 0; col < SIZE; col++) {

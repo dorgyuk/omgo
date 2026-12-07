@@ -20,6 +20,12 @@ import io.github.dorgyuk.omgo.user.User;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
+/**
+ * 이메일·비밀번호 가입, 로그인, 토큰 재발급 HTTP API.
+ *
+ * <p>엔드포인트별 요청·응답 계약은 Notion 명세를 따른다.
+ * 리프레시 토큰은 응답 본문이 아니라 {@code refreshToken} 쿠키로 전달한다.
+ */
 @RestController
 @RequestMapping("/api/auth")
 @RequiredArgsConstructor

@@ -13,7 +13,7 @@ import io.github.dorgyuk.omgo.user.UserRepository;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 이메일·비밀번호 가입과 로그인을 처리하고 토큰을 발급한다.
+ * 이메일·비밀번호 가입·로그인과 리프레시 토큰을 이용한 재발급을 처리하고 토큰을 발급한다.
  */
 @Service
 @RequiredArgsConstructor
@@ -24,6 +24,12 @@ public class AuthService {
 	private final JwtProvider jwtProvider;
 	private final RefreshTokenService refreshTokenService;
 
+	/**
+	 * 비밀번호를 해싱해 사용자를 저장하고 토큰을 발급한다.
+	 *
+	 * @throws AppException 이메일이 이미 있으면 {@code EMAIL_ALREADY_EXISTS},
+	 *                      닉네임이 이미 있으면 {@code NICKNAME_ALREADY_EXISTS}. 둘 다 대소문자를 구분하지 않는다.
+	 */
 	@Transactional
 	public AuthResult signup(String email, String password, String nickname) {
 		// 이메일 중복 검사
@@ -46,6 +52,12 @@ public class AuthService {
 		return new AuthResult(user, accessToken, refreshToken);
 	}
 
+	/**
+	 * 이메일(대소문자 무시)과 비밀번호를 확인하고 토큰을 발급한다.
+	 *
+	 * @throws AppException 이메일이 없거나 비밀번호가 틀리면 {@code INVALID_CREDENTIALS}.
+	 *                      어느 쪽이 틀렸는지는 드러내지 않는다.
+	 */
 	@Transactional
 	public AuthResult login(String email, String password) {
 		// DB에서 유저 확인
