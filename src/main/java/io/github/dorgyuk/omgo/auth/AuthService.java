@@ -13,7 +13,7 @@ import io.github.dorgyuk.omgo.user.UserRepository;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 이메일·비밀번호 가입·로그인과 리프레시 토큰을 이용한 재발급을 처리하고 토큰을 발급한다.
+ * 이메일·비밀번호 가입·로그인과 리프레시 토큰을 이용한 재발급을 처리하고 토큰을 발급하며, 로그아웃 시 리프레시 토큰을 무효화한다.
  */
 @Service
 @RequiredArgsConstructor
@@ -74,6 +74,17 @@ public class AuthService {
 		String refreshToken = refreshTokenService.issue(user);
 
 		return new AuthResult(user, accessToken, refreshToken);
+	}
+
+	/**
+	 * 해당 로그인의 리프레시 토큰을 무효화한다. 같은 사용자의 다른 로그인 토큰은 유지한다.
+	 * 토큰이 없거나 이미 무효인 경우에도 예외 없이 끝난다.
+	 *
+	 * @param refreshToken 리프레시 토큰 원문. 쿠키가 없으면 {@code null}
+	 */
+	@Transactional
+	public void logout(String refreshToken) {
+		refreshTokenService.revoke(refreshToken);
 	}
 
 	/**

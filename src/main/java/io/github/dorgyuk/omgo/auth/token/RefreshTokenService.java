@@ -18,7 +18,7 @@ import io.github.dorgyuk.omgo.user.User;
 import lombok.RequiredArgsConstructor;
 
 /**
- * 리프레시 토큰의 발급과 사용(검증·무효화)을 담당한다.
+ * 리프레시 토큰의 발급, 사용(검증·무효화), 로그아웃 시 무효화를 담당한다.
  */
 @Service
 @RequiredArgsConstructor
@@ -79,6 +79,20 @@ public class RefreshTokenService {
 		refreshTokenRepository.delete(refreshToken);
 
 		return user;
+	}
+
+	/**
+	 * 리프레시 토큰을 DB에서 삭제해 무효화한다. 만료된 토큰도 삭제한다.
+	 * 토큰이 {@code null}이거나 저장되지 않은 토큰이면 예외 없이 아무것도 하지 않는다.
+	 *
+	 * @param token 리프레시 토큰 원문. 쿠키가 없으면 {@code null}
+	 */
+	public void revoke(String token) {
+		if (token == null) {
+			return;
+		}
+		refreshTokenRepository.findByTokenHash(hash(token))
+			.ifPresent(refreshTokenRepository::delete);
 	}
 
 	private String hash(String token) {

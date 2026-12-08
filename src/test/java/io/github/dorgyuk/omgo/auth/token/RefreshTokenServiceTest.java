@@ -1,6 +1,7 @@
 package io.github.dorgyuk.omgo.auth.token;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.nio.charset.StandardCharsets;
@@ -140,6 +141,62 @@ class RefreshTokenServiceTest {
 			.isInstanceOf(AppException.class)
 			.extracting("errorCode")
 			.isEqualTo(ErrorCode.EXPIRED_TOKEN);
+	}
+
+	// ===== revoke =====
+
+	@Test
+	void 유효한_토큰을_무효화하면_DB에서_삭제된다() {
+		saveToken("valid-token", NOW.plus(Duration.ofDays(3)));
+
+		refreshTokenService.revoke("valid-token");
+		entityManager.flush();
+		entityManager.clear();
+
+		assertThat(refreshTokenRepository.findByTokenHash(sha256Hex("valid-token"))).isEmpty();
+	}
+
+	@Test
+	void 만료된_토큰도_무효화하면_DB에서_삭제된다() {
+		saveToken("expired-token", NOW);
+
+		refreshTokenService.revoke("expired-token");
+		entityManager.flush();
+		entityManager.clear();
+
+		assertThat(refreshTokenRepository.findByTokenHash(sha256Hex("expired-token"))).isEmpty();
+	}
+
+	@Test
+	void 저장되지_않은_토큰을_무효화해도_예외가_발생하지_않는다() {
+		assertThatCode(() -> refreshTokenService.revoke("unknown-token"))
+			.doesNotThrowAnyException();
+	}
+
+	@Test
+	void 토큰이_null이면_예외_없이_아무것도_하지_않는다() {
+		saveToken("valid-token", NOW.plus(Duration.ofDays(3)));
+
+		assertThatCode(() -> refreshTokenService.revoke(null))
+			.doesNotThrowAnyException();
+		entityManager.flush();
+		entityManager.clear();
+
+		assertThat(refreshTokenRepository.findByTokenHash(sha256Hex("valid-token"))).isPresent();
+	}
+
+	@Test
+	void 무효화한_토큰만_삭제되고_같은_사용자의_다른_토큰은_유지된다() {
+		// 로그아웃은 해당 로그인의 리프레시 토큰만 무효화한다.
+		saveToken("logout-token", NOW.plus(Duration.ofDays(3)));
+		saveToken("other-login-token", NOW.plus(Duration.ofDays(3)));
+
+		refreshTokenService.revoke("logout-token");
+		entityManager.flush();
+		entityManager.clear();
+
+		assertThat(refreshTokenRepository.findByTokenHash(sha256Hex("logout-token"))).isEmpty();
+		assertThat(refreshTokenRepository.findByTokenHash(sha256Hex("other-login-token"))).isPresent();
 	}
 
 	// 원문을 알고 있는 토큰을 만료 시각을 지정해 저장한다.

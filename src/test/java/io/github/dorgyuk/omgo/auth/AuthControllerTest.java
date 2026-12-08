@@ -1,7 +1,9 @@
 package io.github.dorgyuk.omgo.auth;
 
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.then;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.cookie;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -140,7 +142,43 @@ class AuthControllerTest {
 			.andExpect(cookie().doesNotExist("refreshToken"));
 	}
 
+	// ===== logout =====
+
+	@Test
+	void 로그아웃하면_204와_빈_본문으로_응답한다() throws Exception {
+		logout("refresh-token")
+			.andExpect(status().isNoContent())
+			.andExpect(content().string(""));
+	}
+
+	@Test
+	void 로그아웃하면_리프레시_토큰_쿠키를_삭제한다() throws Exception {
+		logout("refresh-token")
+			.andExpectAll(clearedRefreshTokenCookie());
+	}
+
+	@Test
+	void 로그아웃하면_쿠키의_리프레시_토큰으로_로그아웃을_처리한다() throws Exception {
+		logout("refresh-token");
+
+		then(authService).should().logout("refresh-token");
+	}
+
+	@Test
+	void 리프레시_토큰_쿠키가_없어도_204와_쿠키_삭제로_응답한다() throws Exception {
+		mockMvc.perform(post("/api/auth/logout"))
+			.andExpect(status().isNoContent())
+			.andExpectAll(clearedRefreshTokenCookie());
+
+		then(authService).should().logout(null);
+	}
+
 	// ===== helpers =====
+
+	private ResultActions logout(String refreshToken) throws Exception {
+		return mockMvc.perform(post("/api/auth/logout")
+			.cookie(new Cookie("refreshToken", refreshToken)));
+	}
 
 	private ResultActions refresh(String refreshToken) throws Exception {
 		return mockMvc.perform(post("/api/auth/refresh")
@@ -192,5 +230,15 @@ class AuthControllerTest {
 			cookie().sameSite("refreshToken", "Lax"),
 			cookie().path("refreshToken", "/api/auth"),
 			cookie().maxAge("refreshToken", 604800)};
+	}
+
+	private static ResultMatcher[] clearedRefreshTokenCookie() {
+		return new ResultMatcher[] {
+			cookie().value("refreshToken", ""),
+			cookie().httpOnly("refreshToken", true),
+			cookie().secure("refreshToken", true),
+			cookie().sameSite("refreshToken", "Lax"),
+			cookie().path("refreshToken", "/api/auth"),
+			cookie().maxAge("refreshToken", 0)};
 	}
 }

@@ -1,6 +1,7 @@
 package io.github.dorgyuk.omgo.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.UUID;
@@ -183,6 +184,27 @@ class AuthServiceTest {
 				.extracting("errorCode")
 				.isEqualTo(ErrorCode.INVALID_TOKEN);
 		}
+	}
+
+	// ===== logout =====
+
+	@Test
+	void 로그아웃한_리프레시_토큰으로_재발급하면_INVALID_TOKEN() {
+		AuthResult signedUp = authService.signup(uniqueEmail(), PASSWORD, uniqueNickname());
+		authService.logout(signedUp.refreshToken());
+		entityManager.flush();
+		entityManager.clear();
+
+		assertThatThrownBy(() -> authService.refresh(signedUp.refreshToken()))
+			.isInstanceOf(AppException.class)
+			.extracting("errorCode")
+			.isEqualTo(ErrorCode.INVALID_TOKEN);
+	}
+
+	@Test
+	void 리프레시_토큰_없이_로그아웃해도_예외가_발생하지_않는다() {
+		assertThatCode(() -> authService.logout(null))
+			.doesNotThrowAnyException();
 	}
 
 	// ===== helpers =====
