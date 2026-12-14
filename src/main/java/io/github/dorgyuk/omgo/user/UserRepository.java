@@ -11,6 +11,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
 	Optional<User> findByGoogleId(String googleId);
 
+	boolean existsByGoogleId(String googleId);
+
 	Optional<User> findByNicknameIgnoreCase(String nickname);
 
 	boolean existsByNicknameIgnoreCase(String nickname);
